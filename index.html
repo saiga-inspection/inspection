@@ -168,6 +168,43 @@ a.download=current.date+'_'+current.id+'_inspection.json';
 a.click();
 setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+  const originalEdit = edit;
+edit = function(){
+  originalEdit();
+  document.querySelectorAll('.photo').forEach((el,i)=>{
+    el.onchange = async function(e){
+      const files = Array.from(e.target.files);
+      const row = current.rows[i];
+      const buttons = Array.from(app.querySelectorAll('button'));
+      buttons.forEach(b=>b.disabled=true);
+      try{
+        for(const file of files){
+          const url = URL.createObjectURL(file);
+          try{
+            const img = new Image();
+            await new Promise((resolve,reject)=>{
+              img.onload=resolve;
+              img.onerror=reject;
+              img.src=url;
+            });
+            const scale=Math.min(1,1280/Math.max(img.width,img.height));
+            const canvas=document.createElement('canvas');
+            canvas.width=Math.max(1,Math.round(img.width*scale));
+            canvas.height=Math.max(1,Math.round(img.height*scale));
+            canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
+            row.photos.push(canvas.toDataURL('image/jpeg',0.7));
+          }finally{
+            URL.revokeObjectURL(url);
+          }
+        }
+      }catch(err){
+        alert('写真の読み込みに失敗しました');
+      }finally{
+        edit();
+      }
+    };
+  });
+};
 home();
 </script>
 </body>
