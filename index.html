@@ -95,10 +95,20 @@ const name=prompt('検査者の初期値',localStorage.getItem('inspector')||'')
 if(name!==null)localStorage.setItem('inspector',name);
 home();
 }
-
+function nextManagementNo(){
+  const year = new Date().getFullYear();
+  const prefix = year + '-';
+  const nums = records
+    .map(r => String(r.managementNo || ''))
+    .filter(n => n.startsWith(prefix))
+    .map(n => Number(n.split('-')[1]) || 0);
+  const next = Math.max(0,...nums) + 1;
+  return prefix + String(next).padStart(3,'0');
+}
 function start(){
 current={
 id:Date.now().toString(),
+managementNo:nextManagementNo(),
 site:'',
 date:today(),
 person:localStorage.getItem('inspector')||'',
@@ -128,7 +138,7 @@ if(!list.children.length)list.textContent='記録はありません';
 function edit(){
 app.innerHTML=`<button onclick="leave()">戻る</button>
 <h1>自主検査記録</h1>
-<small>管理番号：${esc(current.id)}</small>
+<small>管理番号：${esc(current.managementNo || current.id)}</small>
 <label>現場名</label>
 <input id="site" value="${esc(current.site)}">
 <label>検査日</label>
@@ -359,7 +369,7 @@ report.innerHTML=`
 <h1>自主検査記録</h1>
 <div style="text-align:right;margin-bottom:8px">雜賀電工</div>
 <table>
-${cell('管理番号',current.id)}
+${cell('管理番号',current.managementNo || current.id)}
 ${cell('現場名',current.site)}
 ${cell('検査日',current.date)}
 ${cell('検査実施者',current.person)}
