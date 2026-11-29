@@ -228,6 +228,121 @@ printStyle.textContent = `
 }
 `;
 document.head.appendChild(printStyle);
+ const report = document.createElement('div');
+report.id = 'printReport';
+document.body.appendChild(report);
+
+const reportStyle = document.createElement('style');
+reportStyle.textContent = `
+#printReport{display:none}
+@media print{
+#app{display:none!important}
+#printReport{
+display:block!important;
+font-size:12px;
+color:#000;
+}
+#printReport h1{
+text-align:center;
+font-size:22px!important;
+margin:0 0 12px!important;
+}
+#printReport table{
+width:100%;
+border-collapse:collapse;
+}
+#printReport th,#printReport td{
+border:1px solid #777;
+padding:5px;
+text-align:left;
+overflow-wrap:anywhere;
+}
+#printReport th{
+width:35%;
+background:#eee;
+}
+.reportBlock{
+border:1px solid #777;
+padding:8px;
+margin:10px 0;
+break-inside:avoid;
+page-break-inside:avoid;
+}
+.reportBody{
+display:flex;
+align-items:flex-start;
+gap:10px;
+}
+.reportValues{width:55%}
+.reportPhotos{width:45%}
+#printReport img{
+width:100%!important;
+max-width:100%!important;
+max-height:160px!important;
+object-fit:contain;
+margin:2px 0;
+}
+.reportNote{
+white-space:pre-wrap;
+overflow-wrap:anywhere;
+margin-top:8px;
+}
+}
+`;
+document.head.appendChild(reportStyle);
+
+printRecord = function(){
+const cell = (label,value) =>
+`<tr><th>${esc(label)}</th><td>${esc(value)}</td></tr>`;
+
+report.innerHTML = `
+<h1>自主検査記録</h1>
+<div style="text-align:right;margin-bottom:8px">
+雜賀電工
+</div>
+<table>
+${cell('管理番号',current.id)}
+${cell('現場名',current.site)}
+${cell('検査日',current.date)}
+${cell('検査実施者',current.person)}
+</table>
+${current.rows.map((r,i)=>`
+<section class="reportBlock">
+<h2>検査箇所 ${i+1}：${esc(r.name)}</h2>
+<div class="reportBody">
+<div class="reportValues">
+<table>
+${cell('電圧値',r.v?r.v+' V':'―')}
+${cell('電流値',r.a?r.a+' A':'―')}
+${cell('接地抵抗値',r.r?r.r+' Ω':'―')}
+${cell('良否判定',r.result)}
+${r.extra.map(x=>cell(x.name,x.value+' '+x.unit)).join('')}
+</table>
+</div>
+<div class="reportPhotos">
+${r.photos.map(s=>`<img src="${esc(s)}">`).join('')}
+</div>
+</div>
+<div class="reportNote">備考：${esc(r.note)}</div>
+</section>
+`).join('')}
+`;
+window.print();
+};
+
+window.addEventListener('beforeprint',()=>{
+if(current && document.getElementById('site')){
+const originalPrint = window.print;
+try{
+window.print = ()=>{};
+printRecord();
+}finally{
+window.print = originalPrint;
+}
+}else{
+report.innerHTML='';
+}
+});
   home();
 </script>
 </body>
