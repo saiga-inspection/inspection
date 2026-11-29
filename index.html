@@ -447,10 +447,84 @@ function printRecord(){
   preview.querySelector('#closePreview').onclick =
     () => preview.remove();
 
-  preview.querySelector('#shareReport').onclick =
-    () => {
-      alert('Safariで自主検査記録を開き、同じ記録の印刷ボタンからPDF保存してください。');
-    };
+  const pdfButton = preview.querySelector('#shareReport');
+let pdfFile = null;
+
+pdfButton.textContent = 'PDF作成';
+
+pdfButton.onclick = async () => {
+  if(pdfFile){
+    try{
+      if(navigator.canShare &&
+         navigator.canShare({files:[pdfFile]})){
+        await navigator.share({files:[pdfFile]});
+      }else{
+        const url = URL.createObjectURL(pdfFile);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = pdfFile.name;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url),60000);
+      }
+    }catch(e){
+      if(e.name !== 'AbortError'){
+        alert('共有できませんでした。');
+      }
+    }
+    return;
+  }
+
+  pdfButton.disabled = true;
+  pdfButton.textContent = 'PDF作成中…';
+
+  try{
+    if(!window.html2pdf){
+      await new Promise((resolve,reject) => {
+        const s = document.createElement('script');
+        s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+        s.onload = resolve;
+        s.onerror = reject;
+        document.head.appendChild(s);
+      });
+    }
+
+    const source = preview.querySelector('#inspectionPreview');
+    const name = (current.site || '現場名未入力')
+      .replace(/[\\/:*?"<>|]/g,'_');
+    const filename = current.date + '_' + name + '_自主検査記録.pdf';
+
+    const blob = await html2pdf().set({
+      margin:10,
+      filename:filename,
+      image:{type:'jpeg',quality:0.98},
+      html2canvas:{
+        scale:2,
+        backgroundColor:'#ffffff',
+        scrollY:0
+      },
+      jsPDF:{
+        unit:'mm',
+        format:'a4',
+        orientation:'portrait'
+      },
+      pagebreak:{
+        mode:['css','legacy'],
+        avoid:['section','tr','img']
+      }
+    }).from(source).outputPdf('blob');
+
+    pdfFile = new File([blob],filename,{
+      type:'application/pdf'
+    });
+
+    pdfButton.textContent = 'PDF保存・共有';
+  }catch(e){
+    alert('PDFを作成できませんでした。通信環境を確認してください。');
+    pdfButton.textContent = 'PDF作成';
+  }finally{
+    pdfButton.disabled = false;
+  }
+};
 }
 
 window.addEventListener('beforeprint',()=>{
