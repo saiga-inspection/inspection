@@ -205,7 +205,30 @@ edit = function(){
     };
   });
 };
-home();
+const printStyle = document.createElement('style');
+printStyle.textContent = `
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+@media print {
+  body {font-size:11px!important;}
+  main {max-width:none!important;}
+  h1 {font-size:20px!important;margin:4px 0;}
+  h2 {font-size:14px!important;margin:4px 0;}
+  .card {padding:8px!important;margin:6px 0!important;break-inside:auto!important;}
+  label {font-size:11px!important;margin:4px 0!important;}
+  input,textarea {font-size:11px!important;padding:2px!important;}
+  .line {margin:3px 0!important;}
+  .choices {display:none!important;}
+  .printresult {font-weight:bold;}
+  img {max-height:140px!important;max-width:45%!important;break-inside:avoid;}
+  input[type="file"] {display:none!important;}
+  button {display:none!important;}
+}
+`;
+document.head.appendChild(printStyle);
+  home();
 </script>
 </body>
 </html>
