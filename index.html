@@ -386,8 +386,16 @@ ${r.photos.map(s=>`<img src="${esc(s)}">`).join('')}
 }
 
 function printRecord(){
-buildReport();
-window.print();
+  buildReport();
+  if(navigator.standalone || window.matchMedia('(display-mode: standalone)').matches){
+    const preview = document.createElement('div');
+    preview.style.cssText = 'position:fixed;inset:0;z-index:99999;background:white;color:black;overflow:auto;padding:16px;';
+    preview.innerHTML = '<button id="closePreview">戻る</button><p>印刷用プレビュー</p>' + report.innerHTML;
+    document.body.appendChild(preview);
+    preview.querySelector('#closePreview').onclick = () => preview.remove();
+    return;
+  }
+  window.print();
 }
 
 window.addEventListener('beforeprint',()=>{
