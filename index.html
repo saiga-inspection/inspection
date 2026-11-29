@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>自主検査記録</title>
+<style>
+*{box-sizing:border-box}
+body{font-family:system-ui,sans-serif;background:#f1f5f4;color:#24332e;margin:0;padding:16px}
+main{max-width:650px;margin:auto}
+h1{font-size:24px}
+h2{font-size:18px}
+label{display:block;font-size:14px;margin:12px 0 5px}
+input,textarea,select{width:100%;font-size:16px;padding:12px;border:1px solid #bbc9c4;border-radius:8px;background:white;color:#222}
+button{font-size:16px;padding:13px;border:1px solid #17654f;border-radius:9px;background:white;color:#17654f;cursor:pointer}
+.primary{background:#17654f;color:white}
+.wide{width:100%;margin:6px 0}
+.card{background:white;border-radius:12px;padding:16px;margin:14px 0;border:1px solid #d8e2de}
+.line{display:flex;align-items:center;gap:8px;margin:10px 0}
+.line label{width:100px;margin:0;flex-shrink:0}
+.line input{flex:1;min-width:0}
+.unit{width:25px}
+.choices{display:flex;gap:8px}
+.choices button{flex:1}
+.selected{background:#17654f;color:white}
+.head{display:flex;justify-content:space-between;align-items:center}
+small{color:#65736d}
+img{max-width:100%;max-height:240px;margin:8px 0;border-radius:6px}
+@media print{
+body{background:white;padding:0}
+button,.noprint{display:none!important}
+.card{break-inside:avoid;border:1px solid #999}
+input,textarea{border:0;padding:4px}
+.selected{display:inline-block!important;color:black;background:white}
+}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const app=document.getElementById('app');
+const key='inspection-records-v1';
+let records=[];
+try{records=JSON.parse(localStorage.getItem(key)||'[]')}catch(e){}
+let current;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const today=()=>new Date().toLocaleDateString('sv-SE');
+const blank=()=>({name:'',v:'',a:'',r:'',result:'',note:'',photos:[],extra:[]});
+function home(){
+app.innerHTML=`<h1>自主検査記録</h1>
+<div class="card">
+<button class="primary wide" onclick="start()">＋ 新規検査入力</button>
+<button class="wide" onclick="listing('途中保存')">途中保存一覧</button>
+<button class="wide" onclick="listing('検査完了')">保存済み検査記録</button>
+<button class="wide" onclick="settings()">検査者の初期設定</button>
+</div><small>端末内保存版・OneDrive自動連携未設定</small>`;
+}
+function settings(){
+const name=prompt('検査者の初期値',localStorage.getItem('inspector')||'');
+if(name!==null)localStorage.setItem('inspector',name);
+home();
+}
+function start(){
+current={id:Date.now().toString(),site:'',date:today(),person:localStorage.getItem('inspector')||'',rows:[blank()]};
+edit();
+}
+function listing(status){
+app.innerHTML=`<button onclick="home()">戻る</button><h1>${status}一覧</h1><div id="list"></div>`;
+const list=document.getElementById('list');
+records.filter(r=>r.status===status).forEach(r=>{
+const b=document.createElement('button');
+b.className='wide';
+b.textContent=r.date+' '+r.site+' '+r.rows.length+'箇所';
+b.onclick=()=>{current=JSON.parse(JSON.stringify(r));edit()};
+list.appendChild(b);
+});
+if(!list.children.length)list.textContent='記録はありません';
+}
+function edit(){
+app.innerHTML=`<button class="noprint" onclick="leave()">戻る</button>
+<h1>自主検査記録</h1>
+<small>管理番号：${current.id}</small>
+<label>現場名</label><input id="site" value="${esc(current.site)}">
+<label>検査日</label><input type="date" id="date" value="${esc(current.date)}">
+<label>検査実施者</label><input id="person" value="${esc(current.person)}">
+<div id="rows"></div>
+<button class="wide" onclick="add()">＋ 検査箇所を追加</button>
+<button class="wide" onclick="save('途中保存')">途中保存</button>
+<button class="primary wide" onclick="save('検査完了')">検査完了・保存</button>
+<button class="wide" onclick="printRecord()">印刷・PDF出力</button>
+<button class="wide" onclick="exportData()">台帳連携用データ出力</button>`;
+['site','date','person'].forEach(k=>document.getElementById(k).oninput=e=>current[k]=e.target.value);
+current.rows.forEach((r,i)=>{
+const p=document.createElement('section');
+p.className='card';
+p.innerHTML=`<div class="head"><h2>検査箇所 ${i+1}</h2>${current.rows.length>1?`<button onclick="removeRow(${i})">削除</button>`:''}</div>
+<label>検査箇所・設備名</label>
+<input data-k="name" placeholder="例：1階分電盤" value="${esc(r.name)}">
+${[['電圧値','v','V'],['電流値','a','A'],['接地抵抗値','r','Ω']].map(([l,k,u])=>`<div class="line"><label>${l}</label><input inputmode="decimal" data-k="${k}" value="${esc(r[k])}"><span class="unit">${u}</span></div>`).join('')}
+<label>良否判定</label>
+<div class="choices">${['良','否','対象外'].map(v=>`<button data-result="${v}" class="${r.result===v?'selected':''}">${v}</button>`).join('')}</div>
+<div class="printresult">判定：${esc(r.result)}</div>
+<div class="extras"></div>
+<button class="wide" onclick="addExtra(${i})">＋ その他の測定項目</button>
+<label>備考</label><textarea data-k="note">${esc(r.note)}</textarea>
+<label>検査写真</label>
+<input class="photo noprint" type="file" accept="image/*" multiple>
+<div>${r.photos.map(s=>`<img src="${esc(s)}">`).join('')}</div>`;
+p.querySelectorAll('[data-k]').forEach(el=>el.oninput=()=>r[el.dataset.k]=el.value);
+p.querySelectorAll('[data-result]').forEach(b=>b.onclick=()=>{
+r.result=b.dataset.result;
+p.querySelectorAll('[data-result]').forEach(x=>x.classList.toggle('selected',x===b));
+p.querySelector('.printresult').textContent='判定：'+r.result;
+});
+r.extra.forEach(x=>{
+const d=document.createElement('div');
+d.innerHTML=`<label>追加測定項目</label><input placeholder="項目名" value="${esc(x.name)}"><input placeholder="測定値" value="${esc(x.value)}"><input placeholder="単位" value="${esc(x.unit)}">`;
+d.querySelectorAll('input').forEach((el,j)=>el.oninput=()=>x[['name','value','unit'][j]]=el.value);
+p.querySelector('.extras').appendChild(d);
+});
+p.querySelector('.photo').onchange=async e=>{
+for(const f of e.target.files){
+try{
+const data=await new Promise((resolve,reject)=>{
+const reader=new FileReader();
+reader.onload=()=>resolve(reader.result);
+reader.onerror=reject;
+reader.readAsDataURL(f);
+});
+r.photos.push(data);
+}catch(err){alert('写真を読み込めませんでした')}
+}
+edit();
+};
+document.getElementById('rows').appendChild(p);
+});
+}
+function add(){current.rows.push(blank());edit();document.getElementById('rows').lastElementChild.scrollIntoView({behavior:'smooth'})}
+function removeRow(i){if(confirm('この検査箇所を削除しますか？')){current.rows.splice(i,1);edit()}}
+function addExtra(i){current.rows[i].extra.push({name:'',value:'',unit:''});edit()}
+function leave(){if(confirm('未保存の変更を破棄して戻りますか？'))home()}
+function save(status){
+if(status==='検査完了'&&(!current.site.trim()||!current.date||!current.person.trim()||current.rows.some(r=>!r.name.trim()||!r.result))){
+alert('現場名・検査日・検査者・検査箇所名・判定を入力してください');return;
+}
+const record=JSON.parse(JSON.stringify(current));
+record.status=status;
+const next=records.filter(r=>r.id!==record.id);
+next.push(record);
+try{
+localStorage.setItem(key,JSON.stringify(next));
+records=next;
+current.status=status;
+alert('端末内に保存しました');
+home();
+}catch(e){alert('保存できませんでした。写真の容量などを確認してください。')}
+}
+function printRecord(){window.print()}
+function exportData(){
+const blob=new Blob([JSON.stringify(current,null,2)],{type:'application/json'});
+const url=URL.createObjectURL(blob);
+const a=document.createElement('a');
+a.href=url;
+a.download=current.date+'_'+current.id+'_inspection.json';
+a.click();
+setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+home();
+</script>
+</body>
+</html>
