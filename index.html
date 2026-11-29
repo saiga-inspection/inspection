@@ -387,15 +387,70 @@ ${r.photos.map(s=>`<img src="${esc(s)}">`).join('')}
 
 function printRecord(){
   buildReport();
-  if(navigator.standalone || window.matchMedia('(display-mode: standalone)').matches){
-    const preview = document.createElement('div');
-    preview.style.cssText = 'position:fixed;inset:0;z-index:99999;background:white;color:black;overflow:auto;padding:16px;';
-    preview.innerHTML = '<button id="closePreview">戻る</button><p>印刷用プレビュー</p>' + report.innerHTML;
-    document.body.appendChild(preview);
-    preview.querySelector('#closePreview').onclick = () => preview.remove();
+
+  if(!navigator.standalone &&
+    !window.matchMedia('(display-mode: standalone)').matches){
+    window.print();
     return;
   }
-  window.print();
+
+  const preview = document.createElement('div');
+  preview.style.cssText = 'position:fixed;inset:0;z-index:99999;background:white;color:black;overflow:auto;padding:12px;';
+
+  preview.innerHTML = `
+    <style>
+      #inspectionPreview{
+        background:white!important;
+        color:black!important;
+        font-size:12px;
+      }
+      #inspectionPreview *{
+        color:black!important;
+      }
+      #inspectionPreview h1{
+        text-align:center;
+        font-size:22px;
+      }
+      #inspectionPreview h2{
+        font-size:16px;
+      }
+      #inspectionPreview table{
+        width:100%;
+        border-collapse:collapse;
+        margin-bottom:10px;
+      }
+      #inspectionPreview th,
+      #inspectionPreview td{
+        border:1px solid #555;
+        padding:6px;
+      }
+      #inspectionPreview img{
+        max-width:100%;
+        max-height:220px;
+        object-fit:contain;
+      }
+      #inspectionPreview section{
+        margin:12px 0;
+        padding:8px;
+        border:1px solid #555;
+      }
+    </style>
+    <button id="closePreview">戻る</button>
+    <button id="shareReport">印刷・PDF保存</button>
+    <div id="inspectionPreview">
+      ${report.innerHTML}
+    </div>
+  `;
+
+  document.body.appendChild(preview);
+
+  preview.querySelector('#closePreview').onclick =
+    () => preview.remove();
+
+  preview.querySelector('#shareReport').onclick =
+    () => {
+      alert('Safariで自主検査記録を開き、同じ記録の印刷ボタンからPDF保存してください。');
+    };
 }
 
 window.addEventListener('beforeprint',()=>{
